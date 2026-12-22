@@ -1,0 +1,3 @@
+# Helm values for the argo-rollouts chart, used by gitops/templates/platform.yaml.
+controller:
+  replicas: 1

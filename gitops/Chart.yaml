@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gitops
+description: App of apps. Renders the Argo CD projects and Applications of the platform.
+version: 0.1.0

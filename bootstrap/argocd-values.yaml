@@ -1,0 +1,27 @@
+# Argo CD is the one component installed by hand (by scripts/up.sh). It does not manage itself.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+configs:
+  params:
+    server.insecure: true
+  cm:
+    # Without this, an Application inside an Application has no health, and sync waves
+    # would not wait for Prometheus or Traefik before moving on.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {status = "Progressing", message = ""}
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      -- An Application that cannot be rendered reports Healthy, having nothing to check.
+      if obj.status == nil or obj.status.sync == nil or obj.status.sync.status ~= "Synced" then
+        if hs.status == "Healthy" then
+          hs.status = "Progressing"
+          hs.message = "waiting for the Application to sync"
+        end
+      end
+      return hs

@@ -1,0 +1,19 @@
+# Helm values for the traefik chart, used by gitops/templates/platform.yaml.
+# kind maps the control plane's port 30080 to localhost, so any node will do.
+service: {spec: {type: NodePort}}
+ports:
+  web: {nodePort: 30080}
+  websecure: {expose: {default: false}}
+# Changes the service names in the metrics that the canary analysis queries.
+providers:
+  kubernetesCRD: {safeNaming: true}
+metrics:
+  prometheus:
+    # Per-service metrics are what the canary analysis reads.
+    addServicesLabels: true
+    disableAPICheck: true
+    service: {enabled: true}
+    serviceMonitor: {enabled: true, interval: 5s}
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}

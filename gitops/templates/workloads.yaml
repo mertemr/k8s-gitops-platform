@@ -1,0 +1,41 @@
+# One Application per environment, each reading envs/<environment>/example-app.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: example-app
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          {{- range .Values.environments }}
+          - env: {{ . }}
+          {{- end }}
+  template:
+    metadata:
+      name: 'example-app-{{ "{{ .env }}" }}'
+    spec:
+      project: workloads
+      source:
+        repoURL: {{ .Values.repoURL }}
+        targetRevision: {{ .Values.targetRevision }}
+        path: charts/example-app
+        helm:
+          releaseName: example-app
+          valueFiles:
+            - '/envs/{{ "{{ .env }}" }}/example-app.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ "{{ .env }}" }}'
+      # Argo Rollouts moves these weights during a canary. Git must not move them back.
+      ignoreDifferences:
+        - group: traefik.io
+          kind: TraefikService
+          jsonPointers: [/spec/weighted/services]
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [RespectIgnoreDifferences=true]
+        retry: {limit: 5, backoff: {duration: 5s, factor: 2, maxDuration: 1m}}

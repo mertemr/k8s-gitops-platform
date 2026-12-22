@@ -1,0 +1,66 @@
+# Read-only Git server for local use, so Argo CD can sync a working tree that was never
+# pushed anywhere. scripts/sync.sh loads commits into it with kubectl exec.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: git-server
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git-server
+  namespace: git-server
+spec:
+  selector:
+    matchLabels: {app: git-server}
+  strategy: {type: Recreate}
+  template:
+    metadata:
+      labels: {app: git-server}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: git
+          # The Argo CD image ships git and is on the node already.
+          image: quay.io/argoproj/argocd:v3.6.7
+          command: [sh, -c]
+          args:
+            - |
+              git init --quiet --bare --initial-branch=main /srv/git/platform.git
+              exec git daemon --reuseaddr --verbose --export-all --base-path=/srv/git /srv/git
+          env:
+            - {name: HOME, value: /tmp}
+          ports:
+            - {containerPort: 9418}
+          readinessProbe:
+            tcpSocket: {port: 9418}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: repo, mountPath: /srv/git}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: repo, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-server
+  namespace: git-server
+spec:
+  selector: {app: git-server}
+  ports:
+    - {port: 9418}

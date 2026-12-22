@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Cluster components. May create cluster-scoped resources.
+  sourceRepos:
+    - {{ .Values.repoURL }}
+    - https://argoproj.github.io/argo-helm
+    - https://prometheus-community.github.io/helm-charts
+    - https://traefik.github.io/charts
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: "*"}
+  clusterResourceWhitelist:
+    - {group: "*", kind: "*"}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Applications. Limited to their own namespaces, no cluster-scoped resources.
+  sourceRepos:
+    - {{ .Values.repoURL }}
+  destinations:
+    {{- range .Values.environments }}
+    - {server: https://kubernetes.default.svc, namespace: {{ . }}}
+    {{- end }}
+  clusterResourceWhitelist: []

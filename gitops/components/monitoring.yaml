@@ -1,0 +1,17 @@
+# Helm values for the monitoring chart, used by gitops/templates/platform.yaml.
+fullnameOverride: monitoring
+alertmanager: {enabled: false}
+# kind does not expose these control plane endpoints to Prometheus.
+kubeControllerManager: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+kubeScheduler: {enabled: false}
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    # Pick up monitors from every namespace, not only this release's.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}

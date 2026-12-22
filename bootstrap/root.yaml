@@ -1,0 +1,24 @@
+# The only Application applied by hand. Everything else is rendered from gitops/.
+# scripts/up.sh fills in the two placeholders.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: __REPO_URL__
+    targetRevision: __REVISION__
+    path: gitops
+    helm:
+      valuesObject:
+        repoURL: __REPO_URL__
+        targetRevision: __REVISION__
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    # A component can be Degraded for a moment while it starts, which fails the wave.
+    retry: {limit: 10, backoff: {duration: 5s, factor: 1, maxDuration: 10s}}

@@ -1,0 +1,12 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gitops-platform
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Traefik's NodePort. Bound to loopback only.
+      - containerPort: 30080
+        hostPort: 18090
+        listenAddress: 127.0.0.1
+  - role: worker
+  - role: worker

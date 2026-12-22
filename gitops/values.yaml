@@ -1,0 +1,10 @@
+# Set by bootstrap/root.yaml.
+repoURL: git://git-server.git-server.svc/platform.git
+targetRevision: main
+
+environments: [dev, prod]
+
+charts:
+  argoRollouts: 2.44.2
+  kubePrometheusStack: 96.9.3
+  traefik: 43.3.1
