@@ -7,9 +7,10 @@ export PATH := $(CURDIR)/.bin:$(PATH)
 
 SCRIPTS := $(wildcard scripts/*.sh tests/*.sh)
 SHELLCHECK := koalaman/shellcheck:v0.12.0
+TRIVY := aquasec/trivy:0.77.0
 CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
-.PHONY: help tools up wait sync e2e down test unit lint render argocd grafana
+.PHONY: help tools up wait sync e2e down test unit lint render scan argocd grafana
 
 help: ## List targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -33,7 +34,7 @@ e2e: ## Test releases, rollback, self-healing and policies on the cluster
 down: ## Delete the cluster
 	kind delete cluster --name gitops-platform
 
-test: unit lint render ## Everything that needs no cluster
+test: unit lint render scan ## Everything that needs no cluster
 
 unit: ## Go tests
 	cd app && go vet ./... && go test ./...
@@ -44,6 +45,11 @@ lint: ## shellcheck
 render: tools ## Render the charts and validate them against their schemas
 	scripts/render.sh | kubeconform -strict -summary -skip CustomResourceDefinition -kubernetes-version 1.36.0 \
 	  -schema-location default -schema-location '$(CRD_SCHEMAS)'
+
+scan: ## Fail on HIGH or CRITICAL vulnerabilities that have a fix
+	docker build --quiet -t example-app:scan app
+	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $(TRIVY) image \
+	  --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed example-app:scan
 
 argocd: ## Argo CD on http://localhost:18091 (prints the admin password)
 	@kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
