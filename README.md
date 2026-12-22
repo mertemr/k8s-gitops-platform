@@ -16,7 +16,7 @@ real cluster by `make e2e`.
   `envs/prod` also waits for a person.
 - **Guardrails.** Workload namespaces enforce the restricted Pod Security Standard and a
   built-in admission policy: no `latest` tags, and requests and a memory limit on every container.
-  A network policy lets only Traefik reach the app.
+  Debug containers follow the image rule too. A network policy lets only Traefik reach the app.
 
 ```mermaid
 flowchart LR
