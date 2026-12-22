@@ -1,0 +1,4 @@
+.bin/
+.kube/
+.build/
+.env
