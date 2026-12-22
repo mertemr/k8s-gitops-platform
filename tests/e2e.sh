@@ -26,7 +26,9 @@ pass() { printf '  \033[32mok\033[0m   %s\n' "$*"; }
 fail() {
   printf '  \033[31mFAIL\033[0m %s\n' "$*" >&2
   kubectl -n argocd get applications >&2 || true
-  kubectl get rollouts,analysisruns -A >&2 || true
+  kubectl get rollouts -A >&2 || true
+  kubectl get analysisruns -A -o json | jq -c '.items[] | [.metadata.namespace, .status.phase,
+    .status.message, (.status.metricResults[]?.measurements[]? | [.value, .phase, .message])]' >&2 || true
   exit 1
 }
 

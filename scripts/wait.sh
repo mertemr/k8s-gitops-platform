@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Waits until every Argo CD application is synced and healthy.
+# Waits until every Argo CD application is synced and healthy, and Prometheus is reading
+# Traefik's metrics. The second part takes up to a minute longer, and until then a canary
+# cannot be judged.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -16,4 +18,10 @@ while :; do
   fi
   sleep 3
 done
+log "waiting for Traefik's metrics"
+until [[ "$(prometheus 'up{job="traefik-metrics"}')" == *'=> 1 '* ]]; do
+  ((SECONDS < deadline)) || { echo "timed out" >&2; exit 1; }
+  sleep 3
+done
+echo "ready after ${SECONDS}s"
 kubectl -n argocd get applications
