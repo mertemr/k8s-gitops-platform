@@ -32,5 +32,12 @@ if [[ "$repo_url" == git://git-server.* ]]; then
   scripts/sync.sh
 fi
 
+# Created here because the chart would generate a new password, and restart Grafana, on every sync.
+kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+if ! kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+  kubectl -n monitoring create secret generic grafana-admin \
+    --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -hex 16)" >/dev/null
+fi
+
 log "applying the root application"
 sed -e "s|__REPO_URL__|$repo_url|" -e "s|__REVISION__|$revision|" bootstrap/root.yaml | kubectl apply -f -

@@ -50,5 +50,5 @@ argocd: ## Argo CD on http://localhost:18091 (prints the admin password)
 	kubectl -n argocd port-forward svc/argocd-server 18091:80
 
 grafana: ## Grafana on http://localhost:18092 (prints the admin password)
-	@kubectl -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo
+	@kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
 	kubectl -n monitoring port-forward svc/monitoring-grafana 18092:80

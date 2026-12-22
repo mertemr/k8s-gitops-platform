@@ -33,7 +33,7 @@ flowchart LR
 
 ## Run it
 
-Needs Docker, Go, GNU Make, Git, curl and jq. kind, kubectl, Helm and kubeconform are downloaded into
+Needs Docker, Go, GNU Make, Git, curl, jq and OpenSSL. kind, kubectl, Helm and kubeconform are downloaded into
 `./.bin` at pinned versions with their checksums verified. The kubeconfig stays in this directory,
 so your own contexts are never touched.
 
