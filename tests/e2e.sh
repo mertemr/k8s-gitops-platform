@@ -90,7 +90,7 @@ until_true 300 "prod serves 0.1.0" released prod 0.1.0
 # The scenarios below touch different objects, so they run at the same time.
 
 policies() {
-  local secure limits
+  local secure limits out
   secure='"securityContext":{"runAsNonRoot":true,"runAsUser":65532,"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}'
   limits='"resources":{"requests":{"cpu":"1m","memory":"8Mi"},"limits":{"memory":"16Mi"}}'
   denied "an image tagged latest" "tag other than latest" example-app:latest "$secure,$limits"
@@ -99,9 +99,25 @@ policies() {
   denied "a container that may run as root" "PodSecurity" example-app:0.1.0 "$limits"
   try_pod example-app:0.1.0 "$secure,$limits" >/dev/null || fail "a compliant pod was denied"
   pass "a compliant pod is admitted"
+  debug_container example-app:0.1.0 >/dev/null || fail "a compliant debug container was denied"
+  if out=$(debug_container example-app:latest); then fail "a debug container tagged latest was admitted"; fi
+  [[ "$out" == *"tag other than latest"* ]] || fail "a debug container was denied for another reason: $out"
+  pass "a debug container tagged latest is denied"
   connects traefik.traefik || fail "the network probe cannot reach Traefik"
   if connects example-app.dev; then fail "another namespace reached the app directly"; fi
   pass "only Traefik can reach the app"
+  reads_git argocd-repo-server || fail "Argo CD's repo server cannot reach the Git server"
+  if reads_git argocd-server; then fail "another pod reached the Git server"; fi
+  pass "only Argo CD's repo server can reach the Git server"
+}
+debug_container() { # image
+  local pod
+  pod=$(kubectl -n prod get pods -l app.kubernetes.io/name=example-app -o 'jsonpath={.items[0].metadata.name}')
+  kubectl -n prod patch pod "$pod" --subresource ephemeralcontainers --dry-run=server \
+    -p "{\"spec\":{\"ephemeralContainers\":[{\"name\":\"debug\",\"image\":\"$1\",$secure}]}}" 2>&1
+}
+reads_git() { # deployment
+  kubectl -n argocd exec "deploy/$1" -- timeout 4 bash -c '</dev/tcp/git-server.git-server/9418' 2>/dev/null
 }
 try_pod() { # image fields
   kubectl -n dev run probe --dry-run=server --restart=Never --image="$1" \

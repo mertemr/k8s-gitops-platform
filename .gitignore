@@ -1,4 +1,6 @@
 .bin/
 .kube/
 .build/
-.env
+.env*
+*.key
+*.pem
