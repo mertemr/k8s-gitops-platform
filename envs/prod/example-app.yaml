@@ -1,0 +1,8 @@
+environment: prod
+host: example-app.prod.localhost
+image:
+  tag: 0.1.0
+replicas: 3
+failPercent: 0
+canary:
+  manualGate: true

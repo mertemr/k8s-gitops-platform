@@ -1,0 +1,26 @@
+environment: unknown
+host: ""
+
+image:
+  repository: example-app
+  tag: ""
+
+replicas: 2
+# Share of requests the app answers with a 500. Exists to demonstrate a bad release.
+failPercent: 0
+
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {memory: 64Mi}
+
+canary:
+  # Traffic the canary takes at each step before it is judged, and how far back the judgement
+  # looks. The window must be the shorter one: every canary shares one metric name, so a longer
+  # window would blame this release for the errors of the one before it.
+  # Both are short for a demo. A real service needs minutes.
+  pauseSeconds: 20
+  windowSeconds: 15
+  # Wait for a person before the last step (kubectl argo rollouts promote).
+  manualGate: false
+  minSuccessRate: 0.95
+  prometheus: http://monitoring-prometheus.monitoring.svc:9090

@@ -1,0 +1,6 @@
+environment: dev
+host: example-app.dev.localhost
+image:
+  tag: 0.1.0
+replicas: 2
+failPercent: 0

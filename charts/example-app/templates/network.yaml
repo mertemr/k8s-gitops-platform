@@ -1,0 +1,62 @@
+{{- range $name := list .Release.Name (printf "%s-canary" .Release.Name) }}
+# Argo Rollouts points the selector of each Service at the right ReplicaSet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "app.labels" $ | nindent 4 }}
+spec:
+  selector: {{- include "app.selector" $ | nindent 4 }}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+{{- end }}
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "app.labels" . | nindent 4 }}
+spec:
+  weighted:
+    services:
+      - {name: {{ .Release.Name }}, port: http, weight: 100}
+      - {name: {{ .Release.Name }}-canary, port: http, weight: 0}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "app.labels" . | nindent 4 }}
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: Host(`{{ required "host is required" .Values.host }}`)
+      services:
+        - {kind: TraefikService, name: {{ .Release.Name }}}
+---
+# Only Traefik may reach the pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "app.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "app.selector" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traefik}
+      ports: [{port: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "app.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "app.selector" . | nindent 6 }}

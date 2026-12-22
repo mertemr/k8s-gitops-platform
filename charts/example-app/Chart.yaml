@@ -1,0 +1,4 @@
+apiVersion: v2
+name: example-app
+description: HTTP service released by canary, judged by the error rate its clients see.
+version: 0.1.0

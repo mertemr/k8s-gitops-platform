@@ -1,0 +1,30 @@
+{{- if ge (int .Values.canary.windowSeconds) (int .Values.canary.pauseSeconds) }}
+{{- fail "canary.windowSeconds must be shorter than canary.pauseSeconds" }}
+{{- end }}
+{{- /* Traefik's name for the canary half of the weighted service, as its metrics report it. */ -}}
+{{- $service := printf "%s_%s" .Release.Namespace .Release.Name }}
+{{- $canary := printf "exported_service=~\"%s_wrr_[0-9]+_%s-canary_http@kubernetescrd\"" $service $service }}
+# Judges the canary by what Traefik returned to clients. The pods' own probes stay green
+# during a bad release, so they cannot be the signal.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ .Release.Name }}-success-rate
+  labels: {{- include "app.labels" . | nindent 4 }}
+spec:
+  metrics:
+    - name: success-rate
+      interval: 5s
+      count: 3
+      failureLimit: 0
+      # No traffic is neither a pass nor a failure: the rollout pauses for a person.
+      inconclusiveLimit: 0
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= {{ .Values.canary.minSuccessRate }}
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < {{ .Values.canary.minSuccessRate }}
+      provider:
+        prometheus:
+          address: {{ .Values.canary.prometheus }}
+          query: |
+            1 - (
+              sum(rate(traefik_service_requests_total{ {{ $canary }},code=~"5.."}[{{ .Values.canary.windowSeconds }}s])) or vector(0)
+            ) / sum(rate(traefik_service_requests_total{ {{ $canary }}}[{{ .Values.canary.windowSeconds }}s]))
